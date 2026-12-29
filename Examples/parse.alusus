@@ -1,5 +1,4 @@
-import "Spp";
-import "Spp/Ast";
+import "compiler";
 import "Srl/String";
 import "Srl/Console";
 import "Srl/Array";
@@ -24,7 +23,7 @@ class Person {
     def scoresByRound : Array[Map[String, Nullable[String]]];
 }
 
-def jsonStr : CharsPtr = "{\"name\": {\"firstName\": \"Sarmed\", \"secondName\": null}, \"tags\": [\"admin\", null], \"scores\": {\"math\": \"A\", \"art\": null}, \"data\": {\"languages\": [\"Alusus\", \"C++\"]}, \"scoresByRound\": [{\"math\": \"A\", \"art\": null}, {\"gym\": \"B\"}]}";
+var jsonStr : CharsPtr = "{\"name\": {\"firstName\": \"Sarmed\", \"secondName\": null}, \"tags\": [\"admin\", null], \"scores\": {\"math\": \"A\", \"art\": null}, \"data\": {\"languages\": [\"Alusus\", \"C++\"]}, \"scoresByRound\": [{\"math\": \"A\", \"art\": null}, {\"gym\": \"B\"}]}";
 
 def person : Person();
 Json.parse[Person](person, jsonStr);
