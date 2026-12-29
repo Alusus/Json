@@ -117,27 +117,68 @@
         return _getTemplateArg(varType, "T");
     }
 
-    // True if `varType` and everything inside it can be serialized (or parsed, if `forParse` is set).
-    // Classes are not entered: a class's own fields are checked when its code is generated, so errors point
-    // at those fields.
-    function _isSerializable (varType: ref[Spp.Ast.Type], forParse: Bool, isInner: Bool) : Bool {
-        def kind: Int = _getTypeCategory(varType);
-        if kind == TypeCategory.UNSUPPORTED return false;
-        if forParse and _isCharsPtrType(varType) return false;
-        if kind == TypeCategory.SCALAR return true;
-        if kind == TypeCategory.CLASS return true;
-        if isInner and _isUnqRefType(varType) return false;
-        if kind == TypeCategory.WEAK_REF and forParse return false;
-        return _isSerializable(_getInnerType(varType), forParse, true);
+    // Reports, with SPPH1015, every type inside `varType` that `stringfy` can't write: the type itself, the types
+    // inside its containers, and the fields of its classes, at any depth. A problem in a class field is reported
+    // at that field, any other problem at `location`. Returns false if there was any problem.
+    function checkSerializable (varType: ref[Spp.Ast.Type], location: ref[Core.Ast.Node]) : Bool {
+        var checkedClasses: Array[ptr[Spp.Ast.Type]];
+        return _checkType(varType, false, location, checkedClasses);
     }
 
-    // Returns a field's type, unwrapping `ref[X]` (and setting `isRef`). Returns null if the field can't be
-    // serialized.
-    function _getFieldType (field: ref[Core.Ast.Node], forParse: Bool, isRef: ref[Bool]) : ref[Spp.Ast.Type] {
+    // The same as checkSerializable, for `parse`. Stricter: CharsPtr has no buffer to read a string into, and WRef
+    // owns no object to construct.
+    function checkDeserializable (varType: ref[Spp.Ast.Type], location: ref[Core.Ast.Node]) : Bool {
+        var checkedClasses: Array[ptr[Spp.Ast.Type]];
+        return _checkType(varType, true, location, checkedClasses);
+    }
+
+    function _checkType (
+        varType: ref[Spp.Ast.Type], forDeserialization: Bool, location: ref[Core.Ast.Node],
+        checkedClasses: ref[Array[ptr[Spp.Ast.Type]]]
+    ) : Bool {
+        var kind: Int = _getTypeCategory(varType);
+        if kind == TypeCategory.UNSUPPORTED
+        or (forDeserialization and (kind == TypeCategory.WEAK_REF or _isCharsPtrType(varType))) {
+            Spp.buildMgr.raiseBuildNotice("SPPH1015", 1, location);
+            return false;
+        }
+        if kind == TypeCategory.SCALAR return true;
+        if kind == TypeCategory.CLASS return _checkClass(varType, forDeserialization, checkedClasses);
+        var innerType: ref[Spp.Ast.Type](_getInnerType(varType));
+        if _isURefType(innerType) {
+            Spp.buildMgr.raiseBuildNotice("SPPH1015", 1, location);
+            return false;
+        }
+        return _checkType(innerType, forDeserialization, location, checkedClasses);
+    }
+
+    // Checks every field of a class, without stopping at the first problem. A class that's already checked is
+    // skipped, so a class that contains itself (like `Array[Node]` inside `Node`) doesn't loop forever, and a class
+    // used twice is reported once.
+    function _checkClass (
+        classType: ref[Spp.Ast.Type], forDeserialization: Bool, checkedClasses: ref[Array[ptr[Spp.Ast.Type]]]
+    ) : Bool {
+        var i: Int;
+        for i = 0, i < checkedClasses.getLength(), ++i {
+            if checkedClasses(i) == classType~ptr return true;
+        }
+        checkedClasses.add(classType~ptr);
+
+        var vars: Array[ref[Core.Ast.Node]] = Spp.astMgr.getClassVars(classType);
+        var result: Bool = true;
+        for i = 0, i < vars.getLength(), ++i {
+            def isRef: Bool;
+            def fieldType: ref[Spp.Ast.Type](_getFieldType(vars(i), isRef));
+            if not _checkType(fieldType, forDeserialization, vars(i), checkedClasses) result = false;
+        }
+        return result;
+    }
+
+    // Returns a field's type, unwrapping `ref[X]` (and setting `isRef`).
+    function _getFieldType (field: ref[Core.Ast.Node], isRef: ref[Bool]) : ref[Spp.Ast.Type] {
         def fieldType: ref[Spp.Ast.Type](Spp.astMgr.traceType(field));
         isRef = fieldType.getMyTypeInfo().typeName == "ReferenceType";
         if isRef fieldType~ptr = Spp.astMgr.tryGetDeepReferenceContentType(fieldType)~ptr;
-        if not _isSerializable(fieldType, forParse, false) return nullRef[Spp.Ast.Type];
         return fieldType;
     }
 
@@ -211,11 +252,7 @@
         def i: Int;
         for i = 0, i < vars.getLength(), ++i {
             def isRef: Bool;
-            def fieldType: ref[Spp.Ast.Type](_getFieldType(vars(i), false, isRef));
-            if fieldType~ptr == 0 {
-                Spp.buildMgr.raiseBuildNotice("SPPH1015", 1, vars(i));
-                continue;
-            }
+            def fieldType: ref[Spp.Ast.Type](_getFieldType(vars(i), isRef));
 
             if emittedCount > 0 Spp.astMgr.insertAst(ast sb.append(','));
 
@@ -321,11 +358,7 @@
         def i: Int;
         for i = 0, i < vars.getLength(), ++i {
             def isRef: Bool;
-            def fieldType: ref[Spp.Ast.Type](_getFieldType(vars(i), true, isRef));
-            if fieldType~ptr == 0 {
-                Spp.buildMgr.raiseBuildNotice("SPPH1015", 1, vars(i));
-                continue;
-            }
+            def fieldType: ref[Spp.Ast.Type](_getFieldType(vars(i), isRef));
 
             var fieldName: String = Spp.astMgr.getDefinitionName(vars(i));
             if isRef {

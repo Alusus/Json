@@ -16,6 +16,8 @@
     عرف رمز: لقب escape؛
     عرف نصّص: لقب stringfy؛
     عرف اقرأ: لقب parse؛
+    عرف افحص_قابلية_التنصيص: لقب checkSerializable؛
+    عرف افحص_قابلية_القراءة: لقب checkDeserializable؛
 }
 
 عرف مـكون_منشئ_نص_جيسون: JsonStringBuilderMixin & {

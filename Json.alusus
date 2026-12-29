@@ -213,7 +213,12 @@ class Json {
     
     func stringfy [T : type] (obj : ref[T]): String {
         def sb : StringBuilder[JsonStringBuilderMixin](256, 256);
-        _writeValue[T](sb, obj);
+        preprocess {
+            // The whole type is checked once, here, and its code is generated only if all of it can be written.
+            if checkSerializable(Spp.astMgr.traceType(T~ast), Spp.astMgr.getCurrentPreprocessOwner()) {
+                Spp.astMgr.insertAst(ast _writeValue[T](sb, obj));
+            }
+        }
         return sb~cast[String];
     }
 
@@ -223,7 +228,12 @@ class Json {
     }
 
     func parse [T : type] (obj : ref[T] , json : ref[Json]) {
-        _readValue[T](json, obj);
+        preprocess {
+            // The whole type is checked once, here, and its code is generated only if all of it can be read.
+            if checkDeserializable(Spp.astMgr.traceType(T~ast), Spp.astMgr.getCurrentPreprocessOwner()) {
+                Spp.astMgr.insertAst(ast _readValue[T](json, obj));
+            }
+        }
     }
 
     func _writeValue [T : type] (sb : ref[StringBuilder[JsonStringBuilderMixin]], value : ref[T]) {
