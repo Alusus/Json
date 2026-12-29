@@ -24,14 +24,14 @@ Apm.importPackage("Alusus/Json@0.3");
 use Srl
 func start {
     // define a variable with type Json to hold the information we want.
-    def obj: Json = "{\n\t\"id\": 1,\n\t\"classes\": [\"c1\", \"c2\", \"c3\"],\n\t\"passed\": true\n}"
+    var obj: Json = "{\n\t\"id\": 1,\n\t\"classes\": [\"c1\", \"c2\", \"c3\"],\n\t\"passed\": true\n}"
 
     // get the value stored under the key `id` as integer variable.
-    def id: int = obj("id");
+    var id: int = obj("id");
     Console.print("id is %d\n", id);
 
     // check if the value stored under the key `classes` is an array.
-    def classesObj: Json = obj("classes");
+    var classesObj: Json = obj("classes");
     if (classesObj.isArray()) {
         Console.print("Array\n");
     }
@@ -40,7 +40,7 @@ func start {
     }
 
     // get the value stored under the key `passed` as boolean variable
-    def passed: Bool = obj("passed");
+    var passed: Bool = obj("passed");
     // check if the student passed the exam or not.
     if (passed) {
         Console.print("passed\n");
@@ -93,14 +93,14 @@ initialization from another object of the class, copy initialization.
 ### isObject
 
 ```
-handler this.isObject(): bool;
+handler this.isObject(): Bool;
 ```
 Checks if the JSON is an object.
 
 ### isArray
 
 ```
-handler this.isArray(): bool;
+handler this.isArray(): Bool;
 ```
 Checks if the JSON is an array or not.
 
@@ -126,7 +126,18 @@ the JSON is not an object or the index is out of range.
 func stringfy [T: type] (obj: ref[T]): String;
 ```
 
-Serializes an object to a JSON string.
+Converts a value to a JSON string. The value can be of any supported type (see
+[Supported Types](#supported-types)):
+
+```
+Json.stringfy[Int](count)              // 5
+Json.stringfy[String](name)            // "Ali"
+Json.stringfy[Array[Int]](numbers)     // [1,2,3]
+Json.stringfy[User](user)              // {"name":"Ali","age":30}
+```
+
+A class is written as a JSON object, with a key for each field. Any other type is written as its value alone,
+with no key.
 
 ### parse
 
@@ -135,7 +146,13 @@ func parse [T: type] (obj: ref[T], str: CharsPtr);
 func parse [T: type] (obj: ref[T], json: ref[Json]);
 ```
 
-Deserializes JSON into an existing object.
+Reads JSON into an existing value. Like `stringfy`, the value can be of any supported type:
+
+```
+Json.parse[Int](count, "5");
+Json.parse[Array[Int]](numbers, "[1,2,3]");
+Json.parse[User](user, "{\"name\":\"Ali\",\"age\":30}");
+```
 
 The first takes the JSON as a string, the second takes a json object.
 
@@ -151,10 +168,11 @@ A field whose key is missing from the JSON is set to its default value.
 Parsing into the same object again allocates new memory for its `ref[T]` fields without freeing the old
 memory. Free those fields first.
 
-### Supported Field Types
+### Supported Types
 
-`stringfy` and `parse` support the following field types. `X` can be any of these types, so types can
-be nested to any depth, for example `Map[String, Array[Nullable[Int]]]`.
+`stringfy` and `parse` support the following types, both as the type you pass them and as the type of a class's
+field. `X` can be any of these types, so types can be nested to any depth, for example
+`Map[String, Array[Nullable[Int]]]`.
 
 * `String` and `CharsPtr`, written as a JSON string. A null `CharsPtr` is written as `null`.
 * `Bool`, written as `true` or `false`.
@@ -164,17 +182,34 @@ be nested to any depth, for example `Map[String, Array[Nullable[Int]]]`.
 * `Map[String, X]`, written as a JSON object.
 * Any class, including classes inside modules and template classes, written as a nested JSON object.
 * `ref[X]` as a field's type, written as the value, or `null` when it's empty.
-* `SrdRef[X]` and `UnqRef[X]`, written as the value, or `null` when they're empty.
-* `WkRef[X]`, written as the value, or `null` when it's empty (`stringfy` only).
+* `SRef[X]` and `URef[X]`, written as the value, or `null` when they're empty.
+* `WRef[X]`, written as the value, or `null` when it's empty (`stringfy` only).
 
-These types are not supported and give a build error (`SPPH1015`) on the field:
+Any other type isn't supported, gives a build error (`SPPH1015`) that points at the unsupported type. This
+includes:
 
+* Number types other than the ones above, such as `Word`, `Char`, `ArchInt` and `Int[16]`.
 * Maps whose key is not `String`, such as `Map[Int, X]`.
 * Pointers other than `CharsPtr`, and fixed-size arrays (`array[T, n]`).
 * `ref[X]` inside a container or `Nullable`, such as `Array[ref[X]]`.
-* `UnqRef[X]` inside a container or `Nullable`, since a unique reference can't be copied.
-* `WkRef[X]` in `parse` since `WkRef` never owns the object it points to.
+* `URef[X]` inside a container or `Nullable`, since a unique reference can't be copied.
+* `WRef[X]` in `parse`, since `WRef` never owns the object it points to.
 * `CharsPtr` in `parse`. Use `String` instead.
+
+Every unsupported type inside the type you pass is reported in the same build, at any depth. See
+`Examples/type_errors.alusus` for an example of each.
+
+### checkSerializable and checkDeserializable
+
+```
+function checkSerializable (varType: ref[Spp.Ast.Type], location: ref[Core.Ast.Node]): Bool;
+function checkDeserializable (varType: ref[Spp.Ast.Type], location: ref[Core.Ast.Node]): Bool;
+```
+
+For code that runs at build time, such as a library that generates code using `stringfy` or `parse`. They check
+whether `stringfy` (`checkSerializable`) or `parse` (`checkDeserializable`) supports a type, and report each
+unsupported type inside it with a build error (`SPPH1015`) that points at the unsupported type. `location` is the
+node the error points at when the problem is in the type itself. They return `false` if there was any problem.
 
 ## Reading values from a `Json` object directly
 
@@ -183,8 +218,8 @@ variable, or to a `Nullable` of any of them. An explicit cast such as `json("nam
 
 ```
 def json: Json("{\"name\": \"Sarmed\", \"age\": null}");
-def name: String = json("name");
-def age: Nullable[Int] = json("age");
+var name: String = json("name");
+var age: Nullable[Int] = json("age");
 ```
 
 A JSON `null` gives a null `Nullable`. Assigned to a type that isn't `Nullable`, it gives `0`, `false`, or an
