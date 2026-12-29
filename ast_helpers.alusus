@@ -5,8 +5,8 @@
         def NULLABLE: 2;    // Nullable[X]
         def ARRAY: 3;       // Array[X]
         def MAP: 4;         // Map[String, X]
-        def SMART_REF: 5;   // SrdRef[X], UnqRef[X]
-        def WEAK_REF: 6;    // WkRef[X] (stringfy only)
+        def SMART_REF: 5;   // SRef[X], URef[X]
+        def WEAK_REF: 6;    // WRef[X] (stringfy only)
         def CLASS: 7;       // any other class
     }
     //==========================================================================
@@ -29,14 +29,14 @@
             or varType~ptr == float64Type~ptr;
     }
 
+    function _isURefType (varType: ref[Spp.Ast.Type]) : Bool {
+        @shared def uRefTemplate: ref[Core.Ast.Node](Root.Srl.URef~ast);
+        return _getTemplateOf(varType)~ptr == uRefTemplate~ptr;
+    }
+
     function _isCharsPtrType (varType: ref[Spp.Ast.Type]) : Bool {
         @shared def charsPtrType: ref[Spp.Ast.Type](Spp.astMgr.traceType(ast Root.CharsPtr));
         return varType~ptr == charsPtrType~ptr;
-    }
-
-    function _isUnqRefType (varType: ref[Spp.Ast.Type]) : Bool {
-        @shared def unqRefTemplate: ref[Core.Ast.Node](Root.Srl.UnqRef~ast);
-        return _getTemplateOf(varType)~ptr == unqRefTemplate~ptr;
     }
 
     // Returns the Template a type was instantiated from, or null if it isn't a template instance.
@@ -72,7 +72,7 @@
             def binding: ref[Core.Basic.Binding](Core.Basic.getInterface[element, Core.Basic.Binding]);
             if castRef[binding.getMember("name"), Core.Basic.TiStr].value == argName {
                 def target: ref[Core.Ast.Node](
-                    Core.Basic.MapContainerOf[element, Core.Ast.Node].getElement("target")
+                    Core.Basic.MapContainerOf[element, Core.Ast.Node].getElement("subject")
                 );
                 return Spp.astMgr.traceType(target);
             }
@@ -84,9 +84,9 @@
         @shared def nullableTemplate: ref[Core.Ast.Node](Root.Srl.Nullable~ast);
         @shared def arrayTemplate: ref[Core.Ast.Node](Root.Srl.Array~ast);
         @shared def mapTemplate: ref[Core.Ast.Node](Root.Srl.Map~ast);
-        @shared def srdRefTemplate: ref[Core.Ast.Node](Root.Srl.SrdRef~ast);
-        @shared def unqRefTemplate: ref[Core.Ast.Node](Root.Srl.UnqRef~ast);
-        @shared def wkRefTemplate: ref[Core.Ast.Node](Root.Srl.WkRef~ast);
+        @shared def sRefTemplate: ref[Core.Ast.Node](Root.Srl.SRef~ast);
+        @shared def uRefTemplate: ref[Core.Ast.Node](Root.Srl.URef~ast);
+        @shared def wRefTemplate: ref[Core.Ast.Node](Root.Srl.WRef~ast);
         @shared def strType: ref[Spp.Ast.Type](Spp.astMgr.traceType(ast Root.Srl.String));
 
         if _isScalarType(varType) return TypeCategory.SCALAR;
@@ -101,8 +101,8 @@
             if _getTemplateArg(varType, "T1")~ptr == strType~ptr return TypeCategory.MAP;
             return TypeCategory.UNSUPPORTED;
         }
-        if template~ptr == srdRefTemplate~ptr or template~ptr == unqRefTemplate~ptr return TypeCategory.SMART_REF;
-        if template~ptr == wkRefTemplate~ptr return TypeCategory.WEAK_REF;
+        if template~ptr == sRefTemplate~ptr or template~ptr == uRefTemplate~ptr return TypeCategory.SMART_REF;
+        if template~ptr == wRefTemplate~ptr return TypeCategory.WEAK_REF;
         // Other library templates (StringBuilder, Possible...) can't be serialized.
         if _isSrlTemplate(template) return TypeCategory.UNSUPPORTED;
         // A template class defined by the user, e.g. Name[T].
@@ -111,7 +111,7 @@
 
     // Returns the type one level inside a Nullable, Array, Map, or smart reference.
     function _getInnerType (varType: ref[Spp.Ast.Type]) : ref[Spp.Ast.Type] {
-        def kind: Int = _getTypeCategory(varType);
+        var kind: Int = _getTypeCategory(varType);
         if kind == TypeCategory.NULLABLE return _getTemplateArg(varType, "DataType");
         if kind == TypeCategory.MAP return _getTemplateArg(varType, "T2");
         return _getTemplateArg(varType, "T");
@@ -146,7 +146,7 @@
 
     function _generateWriteValue [T : type] () {
         def valueType: ref[Spp.Ast.Type](Spp.astMgr.traceType(T~ast));
-        def kind: Int = _getTypeCategory(valueType);
+        var kind: Int = _getTypeCategory(valueType);
 
         if kind == TypeCategory.SCALAR {
             Spp.astMgr.insertAst(ast sb.appendJsonValue(value));
@@ -206,8 +206,8 @@
     function _generateWriteClass [T : type] () {
         Spp.astMgr.insertAst(ast sb.append('{'));
 
-        def vars: Array[ref[Core.Ast.Node]] = Spp.astMgr.getClassVars(T~ast);
-        def emittedCount: Int = 0;
+        var vars: Array[ref[Core.Ast.Node]] = Spp.astMgr.getClassVars(T~ast);
+        var emittedCount: Int = 0;
         def i: Int;
         for i = 0, i < vars.getLength(), ++i {
             def isRef: Bool;
@@ -219,7 +219,7 @@
 
             if emittedCount > 0 Spp.astMgr.insertAst(ast sb.append(','));
 
-            def fieldName: String = Spp.astMgr.getDefinitionName(vars(i));
+            var fieldName: String = Spp.astMgr.getDefinitionName(vars(i));
             if isRef {
                 Spp.astMgr.insertAst(
                     (ast {
@@ -255,7 +255,7 @@
 
     function _generateReadValue [T : type] () {
         def valueType: ref[Spp.Ast.Type](Spp.astMgr.traceType(T~ast));
-        def kind: Int = _getTypeCategory(valueType);
+        var kind: Int = _getTypeCategory(valueType);
 
         if kind == TypeCategory.SCALAR {
             Spp.astMgr.insertAst(ast value = json);
@@ -317,7 +317,7 @@
     }
 
     function _generateReadClass [T : type] () {
-        def vars: Array[ref[Core.Ast.Node]] = Spp.astMgr.getClassVars(T~ast);
+        var vars: Array[ref[Core.Ast.Node]] = Spp.astMgr.getClassVars(T~ast);
         def i: Int;
         for i = 0, i < vars.getLength(), ++i {
             def isRef: Bool;
@@ -327,7 +327,7 @@
                 continue;
             }
 
-            def fieldName: String = Spp.astMgr.getDefinitionName(vars(i));
+            var fieldName: String = Spp.astMgr.getDefinitionName(vars(i));
             if isRef {
                 Spp.astMgr.insertAst(
                     (ast {

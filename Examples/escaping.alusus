@@ -4,7 +4,7 @@ Apm.importPackage("Alusus/Json@0.3");
 
 use Srl;
 func testJsonWithEscapeChars {
-    def obj: Json = "{\"i\":{\"j\":\"a\\\"b,c]\"}}";
+    var obj: Json = "{\"i\":{\"j\":\"a\\\"b,c]\"}}";
     Console.print("%s\n", obj("i")("j")~cast[String].buf);
     obj = "{\"key{with\\\"\": \"abc\"}";
     Console.print("%s\n", obj("key{with\"")~cast[String].buf);

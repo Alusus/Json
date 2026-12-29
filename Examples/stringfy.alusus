@@ -1,5 +1,4 @@
-import "Spp";
-import "Spp/Ast";
+import "compiler";
 import "Srl/String";
 import "Srl/Console";
 import "Srl/Array";

@@ -29,8 +29,8 @@ for i = 0, i < files.getLength(), ++i {
     System.exec("echo \"\\n\\n\" >> result.output");
 }
 
-def received: String = Fs.readFile("result.output");
-def expected: String = Fs.readFile("expected_result.output");
+var received: String = Fs.readFile("result.output");
+var expected: String = Fs.readFile("expected_result.output");
 
 if received == expected {
     Console.print("Test successful,\n");

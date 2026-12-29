@@ -37,9 +37,9 @@ class Json {
         if str~cnt(0) == '{' {
             str = str + 1;
             while str~cnt(0) != 0 and str~cnt(0) != '}' {
-                def commaIndex: ArchInt = findSeparator(str, ',');
+                var commaIndex: ArchInt = findSeparator(str, ',');
                 if commaIndex == 0 break;
-                def colonIndex: ArchInt = findSeparator(str, ':');
+                var colonIndex: ArchInt = findSeparator(str, ':');
                 if colonIndex != 0 {
                     this.keys.add(parseString(str, colonIndex));
                     this.values.add(Json(str + colonIndex + 1));
@@ -50,16 +50,16 @@ class Json {
         } else if str~cnt(0) == '[' {
             str = str + 1;
             while str~cnt(0) != 0 and str~cnt(0) != ']' {
-                def commaIndex: ArchInt = findSeparator(str, ',');
+                var commaIndex: ArchInt = findSeparator(str, ',');
                 if commaIndex == 0 break;
                 this.values.add(Json(str));
                 str = str + commaIndex;
                 if str~cnt(0) == ',' str = str + 1;
             }
         } else {
-            def i: ArchInt = 0;
-            def endIndex: ArchInt = 0;
-            def level: Int = 0;
+            var i: ArchInt = 0;
+            var endIndex: ArchInt = 0;
+            var level: Int = 0;
             while not isAtEnd(str~cnt(i), level, false) {
                 if str~cnt(i) == '\\' { ++i }
                 else if str~cnt(i) == '"' level = 1 - level;
@@ -74,9 +74,9 @@ class Json {
         @shared def skipOperators: Array[Char]({ '{', '[', '"', '\'' });
         @shared def skipOperatorsClose: Array[Char]({ '}', ']', '"', '\'' });
         def stack: array[Char, 500];
-        def stackLen: Int = 0;
+        var stackLen: Int = 0;
 
-        def start: ArchInt = 0;
+        var start: ArchInt = 0;
         def i: ArchInt;
         for i = 0, not isAtEnd(str~cnt(i), stackLen, separator != ':'), ++i {
             if str~cnt(i) == '\\' {
@@ -112,7 +112,7 @@ class Json {
 
     func parseString(input: CharsPtr, len: ArchInt): String {
         def result: StringBuilder(len, (len + 1) / 2);
-        def inStr: Bool = false;
+        var inStr: Bool = false;
         def i: ArchInt;
         for i = 0, i < len, ++i {
             if inStr {
@@ -171,8 +171,8 @@ class Json {
     }
 
     function escape(str: CharsPtr): String {
-        def length: ArchInt = 0;
-        def i: ArchInt = 0;
+        var length: ArchInt = 0;
+        var i: ArchInt = 0;
         while str~cnt(i) != 0 {
             if str~cnt(i) == '\n'
             or str~cnt(i) == '\r'
@@ -262,7 +262,7 @@ def JsonStringBuilderMixin: {
             // For optimization purposes, we'll batch all non-escaped characters in a single append
             // operation.
             def c: Char;
-            def len: ArchInt = 0;
+            var len: ArchInt = 0;
             while 1 {
                 c = (str + len)~cnt;
                 if c == '\n' or c == '\r' or c == '\t' or c == '\\' or c == '"' or c == 0 break;
